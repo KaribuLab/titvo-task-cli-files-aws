@@ -13,7 +13,8 @@
     "lint": "ts-standard | snazzy",
     "build": "npm run clean && rspack build",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "dev": "turbowatch"
   },
   "keywords": [
     "AWS",
@@ -34,6 +35,7 @@
     "ts-loader": "9.5.2",
     "ts-node": "10.9.2",
     "ts-standard": "12.0.2",
+    "turbowatch": "^2.30.0",
     "typescript": "5.5.4",
     "vite-tsconfig-paths": "^5.1.4",
     "vitest": "^1.4.0"

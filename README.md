@@ -90,9 +90,25 @@ El servicio responde con un objeto JSON que contiene:
 }
 ```
 
+## Desarrollo local (MiniStack)
+
+El ambiente [titvo-dev](https://github.com/KaribuLab/titvo-dev) levanta este servicio como
+`cli-files` en su `docker-compose.yaml`: espera la infraestructura base, compila con
+`npm run dev` (turbowatch) y despliega con Terragrunt usando el root `ministack.hcl` y el stage
+`local` (`tvo-task-cli-files-lambda-local`). Cada cambio en `src/` vuelve a compilar y desplegar.
+
+```bash
+AWS_STAGE=local TG_ROOT_FILE=ministack.hcl terragrunt run --all --working-dir aws apply
+```
+
 ## Despliegue
 
-Opcionalmente se puede crear un archivo common_tags.json con las etiquetas necesarias:
+El despliegue a producción lo hace GitHub Actions (`.github/workflows/deploy-to-aws.yml`) en cada push
+a `main`. Se autentica por OIDC con el secreto de organización `AWS_TITVO_LAMBDA_ROLE_TO_ASSUME`
+(no usa access keys) y despliega en `us-east-2` con `AWS_STAGE=prod`. `AWS_TITVO_ACCOUNT_ID` define
+el bucket de state `tvo-task-cli-files-us-east-2-<cuenta>`.
+
+Opcionalmente se puede crear un archivo `common_tags.json` con las etiquetas de los recursos:
 
 ```json
 {
@@ -102,25 +118,16 @@ Opcionalmente se puede crear un archivo common_tags.json con las etiquetas neces
 }
 ```
 
-1. Crear archivo .env con las variables necesarias descritas arriba
-  ```bash
-  export AWS_ACCESS_KEY_ID="tu_access_key"
-  export AWS_SECRET_ACCESS_KEY="tu_secret_key"
-  export AWS_DEFAULT_REGION="us-east-1"
-  export AWS_STAGE="prod"
-  export PROJECT_NAME="titvo-task-cli-files" # Opcional si quiere mantener los valores por defecto. Esto se usará como prefijo para los recursos
-  export PARAMETER_PATH="/titvo/security-scan" # Opcional si quiere mantener los valores por defecto. Esto se usará como prefijo para los parámetros
-  export BUCKET_STATE_NAME="titvo-task-cli-files-terraform-state" # Opcional, si no se especifica se usará el nombre del proyecto. Por ejemplo: titvo-security-scan-terraform-state
-  ```
-  > [!IMPORTANT]
-  > `PARAMETER_PATH`deben tener los mismos valores que se usarion en el proyecto [titvo-security-scan-infra-aws](https://github.com/KaribuLab/titvo-security-scan-infra-aws)
-1. Desplegar el proyecto
-  ```bash
-  npm install
-  npm run build
-  cd aws
-  terragrunt run-all apply --terragrunt-non-interactive --auto-approve
-  ```
+Despliegue manual equivalente (con credenciales del rol en la sesión):
+
+```bash
+npm ci && npm run build
+AWS_REGION=us-east-2 AWS_STAGE=prod AWS_ACCOUNT_ID=<cuenta> terragrunt run --all --working-dir aws apply
+```
+
+> [!IMPORTANT]
+> El state de producción vive en `tvo-task-cli-files-us-east-2-<cuenta>`. Sin `AWS_ACCOUNT_ID`,
+> Terragrunt usaría un bucket distinto y vacío, e intentaría crear de nuevo todos los recursos.
 
 ## Licencia
 

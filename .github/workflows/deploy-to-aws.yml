@@ -1,14 +1,27 @@
+# Despliega el componente en produccion (us-east-2) en cada push a main.
+# Autentica por OIDC con el rol de lambdas de la cuenta Titvo (sin access keys estaticas).
+# AWS_ACCOUNT_ID es obligatorio: define el bucket de state tvo-<servicio>-us-east-2-<cuenta>, donde
+# vive el state real de produccion.
 name: Deploy to AWS with Terragrunt
 
 on:
   push:
     branches: [main]
 
+env:
+  AWS_REGION: us-east-2
+  AWS_STAGE: prod
+
+concurrency:
+  group: titvo-task-cli-files-aws-prod
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
 
     steps:
       - name: Checkout code
@@ -16,16 +29,25 @@ jobs:
         with:
           submodules: "true"
 
-      - name: Build
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Install dependencies
         run: npm ci
 
+      - name: Test
+        run: npm test
+
       - name: Build
         run: npm run build
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_TITVO_LAMBDA_ROLE_TO_ASSUME }}
+          aws-region: ${{ env.AWS_REGION }}
 
       - name: Apply Terragrunt
         uses: gruntwork-io/terragrunt-action@v2
@@ -35,8 +57,4 @@ jobs:
           tg_dir: "aws"
           tg_command: "run-all apply --terragrunt-non-interactive -auto-approve"
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_REGION: ${{ secrets.AWS_REGION }}
-          AWS_STAGE: "prod"
-      
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_TITVO_ACCOUNT_ID }}
